@@ -47,10 +47,10 @@
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--text); font: 14px/1.45 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { background: var(--bg); color: var(--text); font: 15px/1.5 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 [hidden] { display: none !important; }
 h1 { font-size: 24px; margin: 0 0 8px; }
-h2 { font-size: 16px; margin: 0; }
+h2 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
 code, .mono { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .95em; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
@@ -347,7 +347,7 @@ a.button { text-decoration: none; display: inline-flex; align-items: center; }
 .device-home { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, calc(50% - 6px)), 1fr)); gap: 12px; }
 @media (max-width: 520px) { .device-tile { min-height: 0; padding: 12px; } }
 .device-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; min-height: 120px;
-  text-align: left; border-radius: 14px; background: var(--card); border: 1px solid var(--line); cursor: pointer; }
+  text-align: left; border-radius: 12px; background: var(--card); border: 1px solid var(--line); cursor: pointer; }
 .device-tile:hover { border-color: var(--accent); }
 .device-tile .tile-count { font-size: 28px; font-weight: 600; line-height: 1; }
 .device-tile .tile-title { font-weight: 600; }
@@ -474,15 +474,15 @@ tr.skeleton td::after { content: ""; display: block; height: 12px; border-radius
 .ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Square-ish, not pills: pills are for status, not for every control. */
-button, .button { border-radius: 6px; padding: 6px 12px; font-weight: 500; transition: border-color .12s, background-color .12s; }
+button, .button { border-radius: 8px; padding: 6px 12px; font-weight: 500; transition: border-color .12s, background-color .12s; }
 button:hover:not(:disabled), .button:hover { background: color-mix(in srgb, var(--raised) 70%, var(--line)); }
 button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, white); }
 button.ghost:hover:not(:disabled) { background: var(--raised); }
-input, select, textarea { border-radius: 6px; padding: 7px 10px; }
-.card, .bulk-bar, .edit-bar, .route-opts, .legend, .topo-card, .config-action, .pop { border-radius: 10px; }
-dialog { border-radius: 10px; }
-.seg { border-radius: 6px; }
-.badge { border-radius: 4px; padding: 2px 8px; }
+input, select, textarea { border-radius: 8px; padding: 7px 10px; }
+.card, .bulk-bar, .edit-bar, .route-opts, .legend, .topo-card, .config-action, .pop { border-radius: 12px; }
+dialog { border-radius: 12px; }
+.seg { border-radius: 8px; }
+.badge { border-radius: 6px; padding: 2px 8px; }
 
 /* The list of sections: icons, not emoji. */
 .side { width: 216px; gap: 1px; }
@@ -515,8 +515,9 @@ dialog { border-radius: 10px; }
 .plate { display: inline-block; font-family: "IBM Plex Mono", ui-monospace, Consolas, monospace; font-weight: 500; font-size: 13px; line-height: 20px;
   padding: 0 7px; background: var(--raised); border: 1px solid var(--line); border-radius: 3px; color: var(--text); white-space: nowrap; }
 
-/* The device list: 36 px rows, status by LED, actions when the row is under the pointer. */
-.grid th, .grid td { padding: 5px 10px; }
+/* The device list: 40 px rows, status by LED, actions when the row is under the pointer. */
+.grid { font-size: 14px; }
+.grid th, .grid td { padding: 8px 10px; }
 .grid th { font-weight: 500; font-size: 12px; }
 .grid tr.st-up td:first-child, .grid tr.st-down td:first-child, .grid tr.st-passive td:first-child { box-shadow: none; }
 .grid tr.st-down td { background: color-mix(in srgb, var(--danger) 7%, transparent); }
@@ -569,16 +570,16 @@ dialog.card-dialog { position: fixed; inset: var(--drawer-top, 0px) 0 0 auto; ma
 .home-head { display: flex; align-items: baseline; gap: 12px; }
 .home-head h2 { margin: 0; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 16px; text-align: left; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--led-off); border-radius: 6px; }
+.tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 16px; text-align: left; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--led-off); border-radius: 12px; }
 .tile.ok { border-left-color: var(--ok); }
 .tile.warn { border-left-color: var(--warn); }
 .tile.bad { border-left-color: var(--danger); }
-.tile-n { font: 500 28px/1.1 "IBM Plex Mono", monospace; }
+.tile-n { font: 500 30px/1.1 "IBM Plex Mono", monospace; }
 .tile-l { color: var(--muted); font-size: 13px; }
 .home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 @media (max-width: 980px) { .home-grid { grid-template-columns: 1fr; } }
 .home-grid .wide { grid-column: 1 / -1; }
-.home-grid .panel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+.home-grid .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .home-grid h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .feed { list-style: none; margin: 0; padding: 0; }
 .feed-row { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-top: 1px solid var(--line); }
@@ -823,3 +824,25 @@ tr.editing td { background: var(--accent-container); }
   #tabs.collapsed #nav-filter { display: block; }
   #tabs.collapsed .count { position: static; transform: none; font-size: 11px; }
 }
+
+/* ================= Сталь+: читаемость, иерархия, липкая колонка, плотность ================= */
+/* Лёгкое движение там, где оно помогает; уважает prefers-reduced-motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .tile, .device-tile, .card, .home-grid .panel { transition: border-color .12s, background-color .12s, box-shadow .12s; }
+  .grid tbody tr { transition: background-color .12s; }
+}
+/* Колонка-идентификатор остаётся на месте, когда широкая таблица едет вбок. */
+.grid th:first-child, .grid td:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); }
+.grid th:first-child { z-index: 2; }
+.grid tr:hover td:first-child { background: var(--surface); }
+.grid tr.picked td:first-child { background: var(--raised); }
+.grid tr.st-down td:first-child { background: color-mix(in srgb, var(--danger) 7%, var(--bg)); }
+.grid tr.group td:first-child { background: var(--bg); }
+/* У списка устройств первая колонка — чекбокс выбора, а не имя: липнуть ей нечего, оставляем как было. */
+#device-table th:first-child, #device-table td:first-child { position: static; }
+/* Компактная плотность: прежний плотный вид для тех, кому он привычнее. */
+body.compact { font-size: 14px; line-height: 1.45; }
+body.compact h2 { font-size: 16px; }
+body.compact .grid { font-size: 13px; }
+body.compact .grid th, body.compact .grid td { padding: 5px 10px; }
+body.compact .tile-n { font-size: 28px; }
