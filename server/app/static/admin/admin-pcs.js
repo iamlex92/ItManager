@@ -2,7 +2,7 @@
 // Domain computers: what Connect-DomainPC.ps1 did from an admin's PC, done by the server over WinRM.
 // Builds on admin.js through window.NetAdmin. Changes ask «Да/Нет» first and are all in the audit log.
 (() => {
-  const { $, api, toast, fail, tabs, ask, askText } = window.NetAdmin;
+  const { $, api, toast, fail, tabs, ask, askText, copyText } = window.NetAdmin;
   const el = (tag, props = {}, ...kids) => {
     const e = Object.assign(document.createElement(tag), props);
     e.append(...kids);
@@ -162,7 +162,7 @@
 
   function copyRow(text) {
     return el("div", { className: "row" }, el("code", { className: "mono grow", textContent: text }),
-      el("button", { type: "button", textContent: "Копировать", onclick: () => navigator.clipboard.writeText(text).then(() => toast("Скопировано"), () => toast("Не удалось скопировать", true)) }));
+      el("button", { type: "button", textContent: "Копировать", onclick: () => copyText(text).then((ok) => toast(ok ? "Скопировано" : "Не удалось скопировать: выделите текст и нажмите Ctrl+C", !ok)) }));
   }
 
   function msraHelp(d) {
@@ -186,7 +186,7 @@
     const cmdText = () => (control ? d.commands[id] : d.commands[id].replace(" /control", ""));
     const code = el("code", { className: "mono grow", textContent: cmdText() });
     const copy = el("button", { type: "button", className: "primary", textContent: "Копировать команду",
-      onclick: () => navigator.clipboard.writeText(cmdText()).then(() => toast("Скопировано: вставьте в «Выполнить» (Win+R) или в cmd"), () => toast("Не удалось скопировать", true)) });
+      onclick: () => copyText(cmdText()).then((ok) => toast(ok ? "Скопировано: вставьте в «Выполнить» (Win+R) или в cmd" : "Не удалось скопировать: выделите команду и нажмите Ctrl+C", !ok)) });
     const download = el("a", { className: "button", textContent: "Скачать ярлык (.cmd)" });
     const refresh = () => {
       code.textContent = cmdText();

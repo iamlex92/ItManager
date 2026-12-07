@@ -2,7 +2,7 @@
 // «Настройки сервера»: everything that used to be edited in netadmin.env, as a form. The server describes the
 // settings itself (GET server-settings), so this page only draws them. Saved values act after a restart.
 (() => {
-  const { $, api, toast, fail, tabs, ask, askText } = window.NetAdmin;
+  const { $, api, toast, fail, tabs, ask, askText, copyText } = window.NetAdmin;
   const el = (tag, props = {}, ...kids) => {
     const e = Object.assign(document.createElement(tag), props);
     e.append(...kids);
@@ -295,8 +295,7 @@
   });
   $("token-copy").addEventListener("click", () => {
     const text = $("token-value").textContent;
-    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
-      () => toast("Скопировано"), () => toast("Выделите ключ и скопируйте вручную", true));
+    copyText(text).then((ok) => toast(ok ? "Скопировано" : "Выделите ключ и скопируйте вручную", !ok));
   });
   $("token-close").addEventListener("click", () => { $("token-dialog").close(); $("token-value").textContent = ""; $("token-qr").replaceChildren(); });
   $("token-dialog").addEventListener("close", () => { $("token-value").textContent = ""; $("token-qr").replaceChildren(); });
