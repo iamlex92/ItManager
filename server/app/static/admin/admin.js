@@ -97,6 +97,34 @@
   }
   $("toast").addEventListener("click", () => { if (!getSelection().toString()) $("toast").hidden = true; });
 
+  /**
+   * Copy to the clipboard. navigator.clipboard exists only in a secure context (HTTPS or localhost), and the plant
+   * console is usually opened by an IP address over HTTP; there the old textarea + execCommand path still works.
+   * Returns false instead of throwing, so every caller can say «выделите и скопируйте вручную».
+   */
+  async function copyText(text) {
+    try {
+      if (window.isSecureContext && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch { /* the fallback may still work */ }
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.cssText = "position:fixed;top:0;left:-9999px;opacity:0";
+      document.body.append(area);
+      area.select();
+      area.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy");
+      area.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
   // The last change that can be taken back (a deleted cable, a moved icon): the message offers «Отменить» for 10 s and
   // Ctrl+Z does the same for a minute, except while typing in a field (there it undoes the text).
   let lastUndo = null;
@@ -3337,7 +3365,8 @@
       const ip = Object.assign(document.createElement("code"), { className: "copy-ip", textContent: d.ip, title: "Нажмите, чтобы скопировать" });
       ip.addEventListener("click", () => {
         const done = () => { ip.textContent = "скопировано"; setTimeout(() => { ip.textContent = d.ip; }, 900); };
-        (navigator.clipboard ? navigator.clipboard.writeText(d.ip) : Promise.reject()).then(done, () => {
+        copyText(d.ip).then((ok) => {
+          if (ok) return done();
           const r = document.createRange(); r.selectNodeContents(ip); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
         });
       });
@@ -4648,7 +4677,7 @@
   // What admin-more.js (the other tabs) builds on.
   window.NetAdmin = {
     openDevices,
-    isAlarm, offLabel, $, api, toast, fail, ask, askText, emptyRow, fieldError, replaceToken, typeOf, plural, signedIn: () => !!token, glyphCanvas, OPERATOR, tabs: {},
+    isAlarm, offLabel, $, api, toast, fail, ask, askText, emptyRow, fieldError, replaceToken, typeOf, plural, copyText, signedIn: () => !!token, glyphCanvas, OPERATOR, tabs: {},
     picked, listedIds: () => visibleDevices().map((d) => d.id), renderPorts: () => renderPorts(), portsDevice: () => portsDevice,
     openCard: (id) => openCard(id).catch(fail),
     openTab: (name) => openTab(name),

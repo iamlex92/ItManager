@@ -2,7 +2,7 @@
 // «Сроки и лицензии»: what is about to run out (warranties, licenses, certificates, other deadlines), the licenses
 // themselves with their keys and the computers they stand on, and the other dated things to remember.
 (() => {
-  const { $, api, toast, fail, ask, openCard, tabs } = window.NetAdmin;
+  const { $, api, toast, fail, ask, openCard, tabs, copyText } = window.NetAdmin;
 
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -133,7 +133,10 @@
             try {
               const { key } = await api("POST", `licenses/${l.id}/reveal`);
               shown.textContent = key; shown.classList.remove("muted"); b.textContent = "Копировать";
-              b.onclick = async () => { try { await navigator.clipboard.writeText(key); toast("Ключ скопирован"); } catch { toast("Не удалось скопировать: выделите и скопируйте вручную", true); } };
+              b.onclick = async () => {
+                const ok = await copyText(key);
+                toast(ok ? "Ключ скопирован" : "Не удалось скопировать: выделите и скопируйте вручную", !ok);
+              };
               setTimeout(() => { shown.textContent = l.key_hint; shown.classList.add("muted"); b.textContent = "Показать"; b.onclick = null; }, 20_000);
             } catch (e) { fail(e); }
           }, "ghost small"));
