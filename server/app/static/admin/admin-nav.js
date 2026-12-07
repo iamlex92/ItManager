@@ -10,6 +10,7 @@
 
   // The list of sections folds to its icons; the choice stays.
   const side = $("tabs");
+  const mobileNav = () => window.matchMedia("(max-width: 760px)").matches;
   const fold = (on) => {
     side.classList.toggle("collapsed", on);
     $("side-toggle").textContent = on ? "»" : "«";
@@ -55,6 +56,56 @@
   paintGroups();
   // The open section changes: its group opens.
   new MutationObserver(paintGroups).observe(side, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
+
+  // A filter over the sections: useful when the list is long, on the phone and on the desktop.
+  const navToggle = $("nav-toggle"), navClose = $("nav-close"), navBackdrop = $("nav-backdrop"), navFilter = $("nav-filter");
+  const applyFilter = () => {
+    if (!navFilter) return;
+    const q = navFilter.value.trim().toLowerCase();
+    side.classList.toggle("filtering", Boolean(q));
+    for (const g of groups) {
+      let any = false;
+      for (const b of g.items) {
+        const hit = !q || b.textContent.toLowerCase().includes(q);
+        b.classList.toggle("f-hidden", !hit);
+        if (hit) any = true;
+      }
+      g.head.classList.toggle("f-hidden", Boolean(q) && !any);
+    }
+  };
+  navFilter?.addEventListener("input", applyFilter);
+
+  // On a phone the same list is a drawer: opened from the header, closed by ✕, the backdrop, Esc or a chosen section.
+  let navWasOpen = false;
+  const setNav = (on) => {
+    const open = Boolean(on) && mobileNav();
+    side.classList.toggle("open", open);
+    if (navToggle) navToggle.setAttribute("aria-expanded", String(open));
+    if (navBackdrop) navBackdrop.hidden = !open;
+    document.body.classList.toggle("nav-open", open);
+    if (open) {
+      navWasOpen = true;
+      navFilter?.focus();
+    } else if (navWasOpen) {
+      navWasOpen = false;
+      // The next opening starts from the full list, not from yesterday's filter.
+      if (navFilter) { navFilter.value = ""; applyFilter(); }
+      if (mobileNav()) navToggle?.focus();
+    }
+  };
+  navToggle?.addEventListener("click", () => setNav(!side.classList.contains("open")));
+  navClose?.addEventListener("click", () => setNav(false));
+  navBackdrop?.addEventListener("click", () => setNav(false));
+  window.addEventListener("resize", () => { if (!mobileNav()) setNav(false); });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && side.classList.contains("open")) {
+      ev.stopPropagation();
+      // Escape clears the filter first, then closes the drawer.
+      if (navFilter && navFilter.value) { navFilter.value = ""; applyFilter(); return; }
+      setNav(false);
+    }
+  }, true);
+  side.querySelectorAll("button[data-tab]").forEach((b) => b.addEventListener("click", () => { if (mobileNav()) setNav(false); }));
 
   const dlg = $("palette"), input = $("palette-input"), list = $("palette-list");
   let items = [], at = 0, timer = 0, seq = 0;

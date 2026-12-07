@@ -14,6 +14,14 @@
   ];
   const TYPE = Object.fromEntries(TYPES.map(([id, label, color]) => [id, { label, color }]));
   const typeOf = (d) => TYPE[d.type] || TYPE.UNKNOWN;
+  // Russian counts: 1 устройство, 2 устройства, 5 устройств.
+  const plural = (n, one, few, many) => {
+    const a = Math.abs(n) % 100, b = a % 10;
+    if (a > 10 && a < 20) return many;
+    if (b === 1) return one;
+    if (b >= 2 && b <= 4) return few;
+    return many;
+  };
   const PASSIVE = new Set(["SOCKET", "PATCH_PANEL"]);
   // An alarm is a silence that matters: a switch or a server that stops answering. A computer switched off for the night,
   // or a device on pause («не тревожить»), is only «не в сети»: the server says so in `alarm`.
@@ -642,7 +650,8 @@
       return o;
     }));
     sel.hidden = S.floors.length === 0;
-    if (S.floor) sel.value = S.floor.id;
+    if (S.floor) { sel.value = S.floor.id; sel.title = floorTitle(S.floor); }
+    else sel.title = "Этаж";
   }
 
   // ---------------------------------------------------------------- zones and rooms
@@ -1550,7 +1559,7 @@
 
   function hint() {
     const texts = {
-      view: "Щелчок по устройству открывает его карточку, по кругу с числом приближает группу. Колесо мыши масштабирует, перетаскивание двигает карту. Чтобы что-то поменять, включите «Правка».",
+      view: "Щелчок — карточка, колесо — масштаб, перетаскивание — сдвиг. Менять — в «Правке».",
       marks: S.arrowStart
         ? "Щёлкните, куда указывает стрелка (Esc — отмена)."
         : "Щёлкните по плану, чтобы поставить метку выбранного вида; стрелка ставится двумя щелчками: откуда и куда. Метку можно перетащить, щелчок открывает её.",
@@ -3655,7 +3664,10 @@
     [T.data, allDevices] = await Promise.all([api("GET", "topology"), api("GET", "devices")]);
     relayout(!T.layout);
     const down = T.data.nodes.filter((n) => !n.is_online && n.type !== "VIRTUAL").length;
-    $("topo-stats").textContent = `${T.data.nodes.length} устр. · ${T.data.links.filter((l) => l.kind === "CABLE").length} связей` + (down ? ` · не в сети: ${down}` : "");
+    const count = T.data.nodes.length;
+    const links = T.data.links.filter((l) => l.kind === "CABLE").length;
+    $("topo-stats").textContent = `${count} ${plural(count, "устройство", "устройства", "устройств")} · ` +
+      `${links} ${plural(links, "связь", "связи", "связей")}` + (down ? ` · не в сети: ${down}` : "");
   }
 
   function relayout(refit) {
@@ -3671,9 +3683,11 @@
     if (!T.layout) return;
     const r = topoCanvas.getBoundingClientRect();
     const w = T.layout.width * CELL_W, h = T.layout.height * CELL_H;
-    T.scale = Math.max(0.2, Math.min(1.2, (r.width - 48) / Math.max(w, 1), (r.height - 48) / Math.max(h, 1)));
+    const pad = 34;
+    T.scale = Math.max(0.2, Math.min(1.2, (r.width - pad * 2) / Math.max(w, 1), (r.height - pad * 2) / Math.max(h, 1)));
     T.ox = (r.width - w * T.scale) / 2;
-    T.oy = 24;
+    // A wide, short tree used to sit at the top of the canvas with empty space below: centre it.
+    T.oy = Math.max(pad / 2, (r.height - h * T.scale) / 2);
     T.touched = false;
   }
 
@@ -3701,8 +3715,6 @@
       c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
     }
     c.setLineDash([]);
-    c.textAlign = "center";
-    c.textBaseline = "top";
     for (const n of T.layout.nodes) {
       const p = centreOf(n.id);
       const color = typeOf(n).color;
@@ -3712,20 +3724,87 @@
       c.lineWidth = n.id === sel ? 3.5 : 1.5;
       c.stroke();
       drawGlyph(c, n.type, p.x, p.y, NODE_R * 1.1, color);
-      if (n.type !== "VIRTUAL") {
-        c.fillStyle = n.is_online ? "#30d158" : "#ff453a";
-        c.beginPath(); c.arc(p.x + NODE_R * 0.72, p.y - NODE_R * 0.72, 4.5, 0, Math.PI * 2); c.fill();
+    }
+    // Names and status rings are drawn in screen pixels: they stay readable at any zoom.
+    c.setTransform(k, 0, 0, k, 0, 0);
+    drawTopoLabels(c);
+  }
+
+  /** A small rounded rectangle, for the label plates under the nodes. */
+  function roundRect(c, x, y, w, h, radius) {
+    const rr = Math.min(radius, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  /**
+   * The label pass. The switches, the selected device and (when the scale allows) the servers keep their names at any
+   * zoom; hosts get theirs once the tree is legible. Overlapping labels are dropped instead of becoming a grey smear.
+   */
+  function drawTopoLabels(c) {
+    const s = T.scale;
+    const radius = NODE_R * s;
+    const sel = T.selected;
+    const items = T.layout.nodes.map((n) => {
+      const p = centreOf(n.id);
+      return { n, x: T.ox + p.x * s, y: T.oy + p.y * s };
+    });
+    // Status is a ring around the node: green answers, red does not. Passive gear and virtual machines have no state.
+    for (const it of items) {
+      if (it.n.type === "VIRTUAL" || PASSIVE.has(it.n.type) || it.n.type === "RACK") continue;
+      c.beginPath();
+      c.arc(it.x, it.y, radius + 2.5, 0, Math.PI * 2);
+      c.strokeStyle = it.n.is_online ? "rgba(48, 209, 88, .9)" : "rgba(255, 69, 58, .95)";
+      c.lineWidth = 2;
+      c.stroke();
+    }
+    if (sel) {
+      const it = items.find((x) => x.n.id === sel);
+      if (it) {
+        c.beginPath(); c.arc(it.x, it.y, radius + 5, 0, Math.PI * 2);
+        c.strokeStyle = "#4c9eff"; c.lineWidth = 2; c.stroke();
       }
-      if (T.scale >= 0.45) {
-        c.fillStyle = "#e6edf5";
-        c.font = "11px system-ui, sans-serif";
-        c.fillText(clip(c, n.name, CELL_W - 8), p.x, p.y + NODE_R + 4);
-        if (n.ip) {
-          c.fillStyle = "#8b95a5";
-          c.font = "10px ui-monospace, monospace";
-          c.fillText(n.ip, p.x, p.y + NODE_R + 18);
-        }
-      }
+    }
+    const rank = (n) => (n.id === sel ? 0 : INFRA.has(n.type) ? 1 : n.type === "SERVER" ? 2 : 3);
+    const showServers = s >= 0.42;
+    const showHosts = s >= 0.6;
+    const labels = items
+      .filter((it) => it.n.id === sel || INFRA.has(it.n.type) || (showServers && it.n.type === "SERVER")
+        || (showHosts && it.n.type !== "VIRTUAL"))
+      .sort((a, b) => rank(a.n) - rank(b.n) || a.y - b.y || a.x - b.x);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = "500 11px \"IBM Plex Sans\", system-ui, sans-serif";
+    const placed = [];
+    const draw = (it, force) => {
+      const wide = INFRA.has(it.n.type) || it.n.id === sel;
+      const max = Math.max(wide ? 96 : 64, Math.min(170, CELL_W * s - 6));
+      const name = clip(c, it.n.name, max);
+      const w = c.measureText(name).width + 10;
+      const h = 16;
+      const box = { x: it.x - w / 2, y: it.y + radius + 5, w, h };
+      const hits = placed.some((o) => !(box.x + box.w < o.x || o.x + o.w < box.x || box.y + box.h < o.y || o.y + o.h < box.y));
+      if (!force && hits) return;
+      roundRect(c, box.x, box.y, w, h, 3);
+      c.fillStyle = it.n.id === sel ? "rgba(20, 51, 95, .96)" : "rgba(13, 17, 21, .86)";
+      c.fill();
+      c.strokeStyle = it.n.id === sel ? "rgba(58, 141, 255, .9)" : "rgba(120, 140, 160, .28)";
+      c.lineWidth = 1;
+      c.stroke();
+      c.fillStyle = "#e6edf5";
+      c.fillText(name, it.x, box.y + h / 2 + 0.5);
+      placed.push(box);
+    };
+    for (const it of labels) if (it.n.id !== sel) draw(it, false);
+    // The selected device goes last: its label is never the one that gets hidden.
+    if (sel) {
+      const it = labels.find((x) => x.n.id === sel);
+      if (it) draw(it, true);
     }
   }
 
@@ -4569,7 +4648,7 @@
   // What admin-more.js (the other tabs) builds on.
   window.NetAdmin = {
     openDevices,
-    isAlarm, offLabel, $, api, toast, fail, ask, askText, emptyRow, fieldError, replaceToken, typeOf, signedIn: () => !!token, glyphCanvas, OPERATOR, tabs: {},
+    isAlarm, offLabel, $, api, toast, fail, ask, askText, emptyRow, fieldError, replaceToken, typeOf, plural, signedIn: () => !!token, glyphCanvas, OPERATOR, tabs: {},
     picked, listedIds: () => visibleDevices().map((d) => d.id), renderPorts: () => renderPorts(), portsDevice: () => portsDevice,
     openCard: (id) => openCard(id).catch(fail),
     openTab: (name) => openTab(name),
@@ -4579,9 +4658,21 @@
   // ---------------------------------------------------------------- go
 
   new ResizeObserver(() => { if (!S.touched) fit(); draw(); }).observe(canvas);
-  if (token) {
-    api("GET", "floors").then(start, (e) => { if (e.status !== 401) { logout(e.message); } });
-  } else {
-    logout("");
+  // A fast local API used to answer before the last deferred scripts had registered their tabs, and the first screen
+  // stayed empty until it was reopened. Boot once the document (and every tab handler) is ready.
+  let booted = false;
+  const boot = () => {
+    if (booted) return;
+    booted = true;
+    if (token) {
+      api("GET", "floors").then(start, (e) => { if (e.status !== 401) { logout(e.message); } });
+    } else {
+      logout("");
+    }
+  };
+  if (document.readyState === "complete") boot();
+  else {
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
+    window.addEventListener("load", boot, { once: true });
   }
 })();
