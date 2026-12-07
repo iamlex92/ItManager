@@ -2,7 +2,7 @@
 // The start screen: what needs attention right now. Down devices and open events come first, then what was done lately.
 // Everything on it opens something: a device card, a section.
 (() => {
-  const { $, api, tabs, openTab, openCard, typeOf } = window.NetAdmin;
+  const { $, api, tabs, openTab, openCard, typeOf, plural } = window.NetAdmin;
   let timer = 0;
 
   const el = (tag, cls, text) => {
@@ -58,9 +58,9 @@
     const { devices: d, alerts: a } = s;
     const downCount = d.total - d.online;
     $("home-tiles").replaceChildren(
-      tile(`${d.online} из ${d.total}`, d.quiet_offline ? `устройств в сети · ещё ${d.quiet_offline} выключено (не авария)` : "устройств в сети", downCount ? "" : "ok", "devices"),
-      tile(downCount, "не отвечают", downCount ? "bad" : "ok", () => window.NetAdmin.openDevices(downCount ? "OFFLINE" : "")),
-      tile(a.open, a.critical ? `открытых событий, из них ${a.critical} критичных` : "открытых событий", a.critical ? "bad" : a.open ? "warn" : "ok", "alerts"),
+      tile(`${d.online} из ${d.total}`, d.quiet_offline ? `устройств в сети · ещё ${d.quiet_offline} ${plural(d.quiet_offline, "выключено", "выключены", "выключено")} (не авария)` : "устройств в сети", downCount ? "" : "ok", "devices"),
+      tile(downCount, plural(downCount, "не отвечает", "не отвечают", "не отвечают"), downCount ? "bad" : "ok", () => window.NetAdmin.openDevices(downCount ? "OFFLINE" : "")),
+      tile(a.open, a.critical ? `${plural(a.open, "открытое событие", "открытых события", "открытых событий")}, из них ${a.critical} ${plural(a.critical, "критичное", "критичных", "критичных")}` : plural(a.open, "открытое событие", "открытых события", "открытых событий"), a.critical ? "bad" : a.open ? "warn" : "ok", "alerts"),
     );
     fill($("home-down"), d.down.map((x) => row("down", x.name, [typeOf({ type: x.type }).label, x.ip].filter(Boolean).join(" · "), ago(x.last_seen_at), () => openCard(x.id))),
       "Все устройства отвечают");

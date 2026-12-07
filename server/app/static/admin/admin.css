@@ -97,12 +97,27 @@ label input, label select, label textarea { color: var(--text); font-size: 14px;
 .side button.active { background: var(--accent-container); color: var(--on-accent-container); border-color: transparent; }
 .side-group { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: 12px 10px 2px; }
 main { flex: 1; min-width: 0; min-height: 0; display: flex; }
-/* A phone: the list becomes a strip that scrolls sideways above the section. */
+/* A phone: the list becomes a drawer opened from the header, grouped as on the desktop. */
+.nav-toggle, .nav-close, .nav-head { display: none; }
+.nav-backdrop { position: fixed; inset: 0; z-index: 39; background: rgba(0, 0, 0, .5); }
+#nav-filter { width: auto; margin: 2px 6px 6px; padding: 5px 9px; font-size: 13px; }
+.side.collapsed #nav-filter { display: none; }
 @media (max-width: 760px) {
-  .body { flex-direction: column; }
-  .side { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 6px 8px; border-right: none; border-bottom: 1px solid var(--line); }
-  .side button { flex: none; white-space: nowrap; }
-  .side-group { display: none; }
+  .nav-toggle { display: inline-flex; }
+  .body > main { min-height: 0; }
+  .side, .side.collapsed {
+    position: fixed; inset: 0 auto 0 0; z-index: 40;
+    flex-direction: column; overflow-y: auto;
+    border-right: 1px solid var(--line); border-bottom: 0;
+    transform: translateX(-102%); transition: transform .18s ease;
+    box-shadow: 12px 0 32px rgba(0, 0, 0, .38);
+  }
+  .side.open { transform: none; }
+  .side button { flex: none; white-space: normal; }
+  .side-group { display: flex; }
+  .nav-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 8px 10px; font-weight: 600; }
+  .nav-close { display: inline-flex; }
+  body.nav-open { overflow: hidden; }
 }
 .tab { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 16px; gap: 12px; }
 
@@ -127,6 +142,7 @@ main { flex: 1; min-width: 0; min-height: 0; display: flex; }
 table.grid { width: 100%; border-collapse: collapse; }
 .grid th, .grid td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .grid th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--bg); }
+.grid td.when { white-space: nowrap; }
 .grid tr:hover td { background: var(--surface); }
 .grid td.actions { text-align: right; white-space: nowrap; }
 
@@ -413,6 +429,8 @@ a.button { text-decoration: none; display: inline-flex; align-items: center; }
 .hint-close { position: absolute; left: 12px; bottom: 28px; padding: 0 6px; font-size: 11px; opacity: .6; }
 .hint-close:hover { opacity: 1; }
 .map-hint { padding-left: 30px; bottom: 8px; }
+/* Leave the bottom-right corner to the «Легенда» button on the map. */
+#tab-map .map-hint { right: 132px; }
 .legend-how { display: grid; gap: 3px; color: var(--muted); max-width: 280px; }
 .maplist { list-style: none; margin: 0; padding: 0; max-height: 55vh; overflow: auto; display: grid; gap: 2px; }
 .maplist li button { width: 100%; text-align: left; justify-content: flex-start; }
@@ -537,8 +555,11 @@ dialog { border-radius: 10px; }
 dialog.card-dialog { position: fixed; inset: var(--drawer-top, 0px) 0 0 auto; margin: 0; width: min(520px, 100%); max-width: none; height: auto; max-height: none;
   border-radius: 0; border-width: 0 0 0 1px; border-color: var(--line); box-shadow: -12px 0 32px rgba(0, 0, 0, .28); z-index: 5; }
 .card-dialog .dialog { height: 100%; padding: 14px; }
+/* Tabs are navigation, not a checklist: the fill says which one is open. */
+#card-tabs button.active::before { content: none; }
+#card-tabs button.active { box-shadow: inset 0 -2px 0 var(--accent); }
 .card-dialog .info { grid-template-columns: 1fr; }
-@media (min-width: 981px) {
+@media (min-width: 1280px) {
   body.card-open .body > main { margin-right: min(520px, 100%); }
 }
 
@@ -554,7 +575,7 @@ dialog.card-dialog { position: fixed; inset: var(--drawer-top, 0px) 0 0 auto; ma
 .tile.bad { border-left-color: var(--danger); }
 .tile-n { font: 500 28px/1.1 "IBM Plex Mono", monospace; }
 .tile-l { color: var(--muted); font-size: 13px; }
-.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 @media (max-width: 980px) { .home-grid { grid-template-columns: 1fr; } }
 .home-grid .wide { grid-column: 1 / -1; }
 .home-grid .panel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
@@ -603,7 +624,7 @@ dialog.card-dialog { position: fixed; inset: var(--drawer-top, 0px) 0 0 auto; ma
 .chip small { margin-left: auto; color: var(--muted); }
 .chip.on { border-color: var(--accent); background: var(--accent-container); }
 .racks-main { padding: 12px 16px; overflow: auto; min-width: 0; }
-.room-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.room-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .racks-row { display: flex; align-items: flex-start; gap: 26px; padding-bottom: 16px; }
 .rack { width: 340px; flex: none; border-radius: 6px; }
 .rack.focus .rack-head b { color: var(--accent); }
@@ -658,7 +679,12 @@ dialog.card-dialog { position: fixed; inset: var(--drawer-top, 0px) 0 0 auto; ma
 .label-table input { min-width: 0; padding: 3px 6px; }
 .label-table input.on { outline: 2px solid var(--accent); }
 .label-table .cn { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 980px) { .racks-layout { grid-template-columns: 1fr; height: auto; } .racks-side, .racks-panel { border: 0; } }
+/* Below a wide desktop the help/selection panel moves under the racks instead of taking a third of the width. */
+@media (max-width: 1279px) {
+  .racks-layout { grid-template-columns: 200px minmax(0, 1fr); height: auto; }
+  .racks-panel { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); max-height: 260px; }
+}
+@media (max-width: 980px) { .racks-layout { grid-template-columns: 1fr; } .racks-side { border-right: 0; border-bottom: 1px solid var(--line); } }
 @media print {
   body.printing-racks .top, body.printing-racks .side, body.printing-racks .racks-side, body.printing-racks .racks-panel, body.printing-racks .room-bar, body.printing-racks .rack-set { display: none !important; }
   body.printing-racks .racks-layout { display: block; height: auto; }
@@ -747,7 +773,10 @@ button.link { background: none; border: none; padding: 0; color: var(--accent); 
 .side-group.shut::after { content: "▸"; }
 .side-group:hover { color: var(--text); }
 .side-group:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
-@media (min-width: 761px) { .side:not(.collapsed) button.g-hidden { display: none; } }
+.side:not(.collapsed) button.g-hidden { display: none; }
+/* The filter shows matches from folded groups too, and hides the groups that have none. */
+.side.filtering button.g-hidden { display: flex; }
+.side button.f-hidden, .side .side-group.f-hidden { display: none !important; }
 .side.collapsed .side-group::after { content: none; }
 /* The kinds of devices above the list: small tiles that filter it. */
 .device-home { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px; }
@@ -784,3 +813,13 @@ tr.editing td { background: var(--accent-container); }
 .report-kept-list .row { gap: 6px; }
 .report-kept-list button { padding: 2px 10px; font-size: 12px; }
 .report-kept > button { align-self: flex-start; }
+
+/* The drawer's own width, after the desktop rules: 320 px instead of the folded 216 px. */
+@media (max-width: 760px) {
+  #tabs, #tabs.collapsed { width: min(320px, 86vw); padding: 10px 8px; }
+  #tabs.collapsed button[data-tab] { font-size: 14px; padding: 7px 10px; gap: 10px; text-align: left; justify-content: flex-start; }
+  #tabs.collapsed .side-group { visibility: visible; height: auto; margin: 0; padding: 14px 10px 4px; font-size: 12px; }
+  #tabs.collapsed .side-group::after { content: "\25BE"; }
+  #tabs.collapsed #nav-filter { display: block; }
+  #tabs.collapsed .count { position: static; transform: none; font-size: 11px; }
+}

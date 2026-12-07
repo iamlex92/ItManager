@@ -93,7 +93,7 @@
     if (!alerts.length) return empty(rows, 5, $("alert-state").value === "false" ? "Открытых событий нет, всё работает." : "Событий нет.");
     rows.replaceChildren(...alerts.map((a) => {
       const tr = el("tr");
-      td(tr, when(a.created_at));
+      td(tr, when(a.created_at)).className = "when";
       td(tr, el("span", { className: `sev-${a.severity}`, textContent: { CRITICAL: "Критично", WARNING: "Внимание", INFO: "Инфо" }[a.severity] || a.severity }));
       td(tr, el("button", { type: "button", className: "link", textContent: deviceName(a.device_id), onclick: () => window.NetAdmin.openCard(a.device_id) }));
       td(tr, a.message);
