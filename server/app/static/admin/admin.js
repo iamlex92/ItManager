@@ -355,6 +355,23 @@
     });
   }
 
+  // Density: comfortable by default (Сталь+), compact restores the older tight reading. Kept in this browser.
+  {
+    const btn = $("density-toggle");
+    const paint = () => {
+      const compact = document.body.classList.contains("compact");
+      btn.title = compact ? "Плотность: компактно. Нажмите, чтобы вернуть просторно" : "Плотность: просторно. Нажмите, чтобы сделать компактно";
+      btn.setAttribute("aria-pressed", String(compact));
+    };
+    try { if (localStorage.getItem("netadmin-density") === "compact") document.body.classList.add("compact"); } catch { /* private mode */ }
+    paint();
+    btn.addEventListener("click", () => {
+      const compact = document.body.classList.toggle("compact");
+      try { localStorage.setItem("netadmin-density", compact ? "compact" : ""); } catch { /* private mode */ }
+      paint();
+    });
+  }
+
   // «Сервер и доступ» is one section with two views; sections with no menu entry light the one they belong to.
   const TAB_HOME = { creds: "settings", printers: "devices", pcs: "devices" };
   document.addEventListener("click", (ev) => {
