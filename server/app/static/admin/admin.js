@@ -352,6 +352,9 @@
       const light = root.dataset.theme ? root.dataset.theme === "light" : matchMedia("(prefers-color-scheme: light)").matches;
       root.dataset.theme = light ? "dark" : "light";
       try { localStorage.setItem("netadmin-theme", root.dataset.theme); } catch { /* private mode */ }
+      // The plan and the topology are canvases: repainted from the new theme tokens at once.
+      draw();
+      if (T.layout) drawTopology();
     });
   }
 
@@ -1141,6 +1144,37 @@
   const toPlan = (sx, sy) => [(sx - S.view.ox) / S.view.scale, (sy - S.view.oy) / S.view.scale];
 
   /** Marks placed in the app: room numbers in circles, captions, arrows. To the plan's scale, never unreadable. */
+  // The map and the topology follow the theme: on light the plan is a «blueprint» on paper, not a dark island.
+  // The colours come from the same CSS tokens as the rest of the console, so the canvas can never drift from the theme.
+  const themeLight = () => {
+    const t = document.documentElement.dataset.theme;
+    return t ? t === "light" : matchMedia("(prefers-color-scheme: light)").matches;
+  };
+  let PAL = null;
+  function pal(el) {
+    const cs = getComputedStyle(el || canvas);
+    const v = (n, f) => cs.getPropertyValue(n).trim() || f;
+    const light = themeLight();
+    return {
+      light,
+      floor: v("--surface", "#12171d"),
+      line: v("--line", "#2a343e"),
+      lineStrong: v("--line-strong", "#55616d"),
+      plate: v("--card", "#161d24"),
+      raised: v("--raised", "#1e2730"),
+      ink: v("--text", "#e8edf2"),
+      muted: v("--muted", "#8d99a6"),
+      accent: v("--accent", "#3a8dff"),
+      accentInk: v("--accent-ink", "#04101f"),
+      info: v("--info", "#5ac8fa"),
+      ok: v("--ok", "#3ddc84"),
+      danger: v("--danger", "#ff5a52"),
+      labelBg: light ? "rgba(255,255,255,.82)" : "rgba(11,14,19,.75)",
+      // Type hues are tuned for dark steel; on paper they would wash out, so the blueprint draws them in ink.
+      glyph: (type) => (light ? v("--text", "#16202a") : typeOf(type).color),
+    };
+  }
+
   function drawAnnotations() {
     const marks = (S.floor && S.floor.annotations) || [];
     const meter = Number((S.floor && S.floor.scale_pixels_per_meter) || 50) * S.view.scale;
@@ -1148,7 +1182,7 @@
     const caption = (text, x, y, px, color) => {
       ctx.font = `600 ${px}px system-ui, sans-serif`;
       const w = ctx.measureText(text).width;
-      ctx.fillStyle = "rgba(11,14,19,.6)";
+      ctx.fillStyle = PAL.labelBg;
       ctx.fillRect(x - w / 2 - 3, y - px / 2 - 3, w + 6, px + 6);
       ctx.fillStyle = color;
       ctx.fillText(text, x, y);
@@ -1209,12 +1243,13 @@
   function draw() {
     if (currentTab !== "map") return;
     resize();
+    PAL = pal();
     const cw = canvas.clientWidth, ch = canvas.clientHeight;
     ctx.clearRect(0, 0, cw, ch);
     const { w, h } = floorSize();
     const [fx, fy] = toScreen(0, 0);
     const k = S.view.scale;
-    ctx.fillStyle = "#161b23";
+    ctx.fillStyle = PAL.floor;
     ctx.fillRect(fx, fy, w * k, h * k);
 
     const r = planRect();
@@ -1225,13 +1260,13 @@
       ctx.globalAlpha = 1;
       if (S.tool === "plan") {
         ctx.setLineDash([8, 5]);
-        ctx.strokeStyle = "#4c9eff";
+        ctx.strokeStyle = PAL.accent;
         ctx.lineWidth = 1.5;
         ctx.strokeRect(px, py, r.w * k, r.h * k);
         ctx.setLineDash([]);
       }
     }
-    ctx.strokeStyle = "#343d4b";
+    ctx.strokeStyle = PAL.line;
     ctx.lineWidth = 1;
     ctx.strokeRect(fx, fy, w * k, h * k);
 
@@ -1252,12 +1287,12 @@
       }
     }
     if (S.zoneDraft && S.zoneDraft.length) {
-      polyline(S.zoneDraft, "#4c9eff", 2);
+      polyline(S.zoneDraft, PAL.accent, 2);
       for (let i = 0; i + 1 < S.zoneDraft.length; i += 2) {
         const [px, py] = toScreen(S.zoneDraft[i], S.zoneDraft[i + 1]);
         ctx.beginPath();
         ctx.arc(px, py, 4, 0, Math.PI * 2);
-        ctx.fillStyle = i === 0 ? "#30d158" : "#4c9eff";
+        ctx.fillStyle = i === 0 ? PAL.ok : PAL.accent;
         ctx.fill();
       }
     }
@@ -1284,7 +1319,7 @@
         trace();
         ctx.stroke();
       }
-      ctx.strokeStyle = own || (selected ? "#4c9eff" : fiber ? "rgba(90,200,250,.8)" : "rgba(139,149,165,.8)");
+      ctx.strokeStyle = own || (selected ? PAL.accent : fiber ? PAL.info : PAL.muted);
       ctx.lineWidth = selected ? 3 : own ? 2.5 : fiber ? 2.5 : 1.5;
       ctx.setLineDash(fiber || selected || own ? [] : [6, 4]);
       trace();
@@ -1303,9 +1338,9 @@
       const key = `${Math.round(sx / 4)},${Math.round(sy / 4)}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      ctx.fillStyle = "#1c222c";
+      ctx.fillStyle = PAL.plate;
       ctx.fillRect(sx - 6, sy - 6, 12, 12);
-      ctx.strokeStyle = "#5ac8fa";
+      ctx.strokeStyle = PAL.info;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(sx - 6, sy - 6, 12, 12);
       ctx.font = "11px system-ui, sans-serif";
@@ -1314,7 +1349,7 @@
       // Risers side by side share one label rather than printing over each other.
       if (labels.some((o) => box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h)) continue;
       labels.push(box);
-      ctx.fillStyle = "#5ac8fa";
+      ctx.fillStyle = PAL.info;
       ctx.fillText(text, box.x, sy);
     }
     const sel = S.tool === "link" && routes.find((r) => r.link.id === S.selLink);
@@ -1324,9 +1359,9 @@
         const [mx, my] = toScreen((a.x + b.x) / 2, (a.y + b.y) / 2);
         ctx.beginPath();
         ctx.arc(mx, my, 7, 0, Math.PI * 2);
-        ctx.fillStyle = "#1c222c";
+        ctx.fillStyle = PAL.plate;
         ctx.fill();
-        ctx.strokeStyle = "#4c9eff";
+        ctx.strokeStyle = PAL.accent;
         ctx.lineWidth = 2;
         ctx.stroke();
         ctx.beginPath();
@@ -1338,7 +1373,7 @@
         const [rx, ry] = toScreen(sel.riser.x, sel.riser.y);
         ctx.beginPath();
         ctx.arc(rx, ry, 9, 0, Math.PI * 2);
-        ctx.strokeStyle = "#4c9eff";
+        ctx.strokeStyle = PAL.accent;
         ctx.stroke();
       }
       for (const p of sel.points) {
@@ -1346,9 +1381,9 @@
         const [px, py] = toScreen(p.x, p.y);
         ctx.beginPath();
         ctx.arc(px, py, 7, 0, Math.PI * 2);
-        ctx.fillStyle = p.i === S.selPoint ? "#ff6b5e" : "#fff";
+        ctx.fillStyle = p.i === S.selPoint ? PAL.danger : "#fff";
         ctx.fill();
-        ctx.strokeStyle = "#4c9eff";
+        ctx.strokeStyle = PAL.accent;
         ctx.lineWidth = 2;
         ctx.stroke();
       }
@@ -1405,21 +1440,21 @@
     const [sx, sy] = toScreen(c.x, c.y);
     ctx.beginPath();
     ctx.arc(sx, sy, 18, 0, Math.PI * 2);
-    ctx.fillStyle = "#262e3a";
+    ctx.fillStyle = PAL.raised;
     ctx.fill();
-    ctx.strokeStyle = typeOf(c.lead).color;
+    ctx.strokeStyle = PAL.glyph(c.lead.type);
     ctx.lineWidth = 2;
     ctx.stroke();
-    drawGlyph(ctx, c.lead.type, sx, sy - 3, 13, typeOf(c.lead).color);
+    drawGlyph(ctx, c.lead.type, sx, sy - 3, 13, PAL.glyph(c.lead.type));
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = "600 11px system-ui, sans-serif";
-    ctx.fillStyle = "#e6edf5";
+    ctx.fillStyle = PAL.ink;
     ctx.fillText(String(c.ids.length), sx, sy + 9);
     if (c.down) {
       ctx.beginPath();
       ctx.arc(sx + 13, sy - 13, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#ff6b5e";
+      ctx.fillStyle = PAL.danger;
       ctx.fill();
     }
   }
@@ -1446,26 +1481,26 @@
     if (d.id === S.focus) {
       ctx.beginPath();
       ctx.arc(sx, sy, rad + 8, 0, Math.PI * 2);
-      ctx.strokeStyle = "#4c9eff";
+      ctx.strokeStyle = PAL.accent;
       ctx.lineWidth = 3;
       ctx.stroke();
     }
     ctx.beginPath();
     ctx.arc(sx, sy, rad, 0, Math.PI * 2);
-    ctx.fillStyle = active ? "#4c9eff" : "#1c222c";
+    ctx.fillStyle = active ? PAL.accent : PAL.plate;
     ctx.fill();
-    ctx.strokeStyle = active ? "#4c9eff" : virtual ? "#8e9bff" : "#6b7686";
+    ctx.strokeStyle = active ? PAL.accent : virtual ? PAL.info : PAL.lineStrong;
     ctx.lineWidth = 1.5;
     if (virtual) ctx.setLineDash([3, 3]);
     ctx.stroke();
     ctx.setLineDash([]);
-    drawGlyph(ctx, d.type, sx, sy, passive ? 12 : 17, active ? "#ffffff" : typeOf(d).color);
+    drawGlyph(ctx, d.type, sx, sy, passive ? 12 : 17, active ? "#ffffff" : PAL.glyph(d.type));
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     if (!passive) {
       ctx.beginPath();
       ctx.arc(sx + rad * 0.72, sy - rad * 0.72, 4, 0, Math.PI * 2);
-      ctx.fillStyle = d.is_online ? "#30d158" : isAlarm(d) ? "#ff6b5e" : "#8a95a3";
+      ctx.fillStyle = d.is_online ? PAL.ok : isAlarm(d) ? PAL.danger : PAL.muted;
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -1508,9 +1543,9 @@
       if (!free) continue;
       placed.push({ ...free, w, h });
       ctx.globalAlpha = S.vlanFilter != null && layered && d.vlan_id !== S.vlanFilter ? 0.2 : 1;
-      ctx.fillStyle = "rgba(11,14,19,.75)";
+      ctx.fillStyle = PAL.labelBg;
       ctx.fillRect(free.x, free.y, w, h);
-      ctx.fillStyle = "#e6edf5";
+      ctx.fillStyle = PAL.ink;
       ctx.fillText(label, free.x + w / 2, free.y + h / 2 + 0.5);
     }
     ctx.globalAlpha = 1;
@@ -3747,6 +3782,7 @@
     c.setTransform(k, 0, 0, k, 0, 0);
     c.clearRect(0, 0, r.width, r.height);
     if (!T.layout) return;
+    PAL = pal(topoCanvas);
     c.translate(T.ox, T.oy);
     c.scale(T.scale, T.scale);
     const sel = T.selected;
@@ -3755,7 +3791,7 @@
       const a = centreOf(l.a_id), b = centreOf(l.b_id);
       if (!a || !b) continue;
       const both = INFRA.has(T.layout.byId.get(l.a_id).type) && INFRA.has(T.layout.byId.get(l.b_id).type);
-      c.strokeStyle = mine(l) ? "#4c9eff" : l.kind === "VIRTUAL" ? "rgba(142,155,255,.6)" : l.is_up ? `rgba(50,215,75,${both ? 0.85 : 0.45})` : "#3a4350";
+      c.strokeStyle = mine(l) ? PAL.accent : l.kind === "VIRTUAL" ? PAL.info : l.is_up ? PAL.ok : PAL.line;
       c.lineWidth = mine(l) || both ? 2.5 : 1;
       c.setLineDash(l.kind === "VIRTUAL" || l.is_up === false ? [6, 5] : []);
       c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
@@ -3763,10 +3799,10 @@
     c.setLineDash([]);
     for (const n of T.layout.nodes) {
       const p = centreOf(n.id);
-      const color = typeOf(n).color;
-      c.fillStyle = "#1c222c";
+      const color = PAL.glyph(n.type);
+      c.fillStyle = PAL.plate;
       c.beginPath(); c.arc(p.x, p.y, NODE_R, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = n.id === sel ? "#4c9eff" : color;
+      c.strokeStyle = n.id === sel ? PAL.accent : color;
       c.lineWidth = n.id === sel ? 3.5 : 1.5;
       c.stroke();
       drawGlyph(c, n.type, p.x, p.y, NODE_R * 1.1, color);
@@ -3805,7 +3841,7 @@
       if (it.n.type === "VIRTUAL" || PASSIVE.has(it.n.type) || it.n.type === "RACK") continue;
       c.beginPath();
       c.arc(it.x, it.y, radius + 2.5, 0, Math.PI * 2);
-      c.strokeStyle = it.n.is_online ? "rgba(48, 209, 88, .9)" : "rgba(255, 69, 58, .95)";
+      c.strokeStyle = it.n.is_online ? PAL.ok : PAL.danger;
       c.lineWidth = 2;
       c.stroke();
     }
@@ -3813,7 +3849,7 @@
       const it = items.find((x) => x.n.id === sel);
       if (it) {
         c.beginPath(); c.arc(it.x, it.y, radius + 5, 0, Math.PI * 2);
-        c.strokeStyle = "#4c9eff"; c.lineWidth = 2; c.stroke();
+        c.strokeStyle = PAL.accent; c.lineWidth = 2; c.stroke();
       }
     }
     const rank = (n) => (n.id === sel ? 0 : INFRA.has(n.type) ? 1 : n.type === "SERVER" ? 2 : 3);
@@ -3837,12 +3873,12 @@
       const hits = placed.some((o) => !(box.x + box.w < o.x || o.x + o.w < box.x || box.y + box.h < o.y || o.y + o.h < box.y));
       if (!force && hits) return;
       roundRect(c, box.x, box.y, w, h, 3);
-      c.fillStyle = it.n.id === sel ? "rgba(20, 51, 95, .96)" : "rgba(13, 17, 21, .86)";
+      c.fillStyle = it.n.id === sel ? PAL.accent : PAL.labelBg;
       c.fill();
-      c.strokeStyle = it.n.id === sel ? "rgba(58, 141, 255, .9)" : "rgba(120, 140, 160, .28)";
+      c.strokeStyle = it.n.id === sel ? PAL.accent : PAL.line;
       c.lineWidth = 1;
       c.stroke();
-      c.fillStyle = "#e6edf5";
+      c.fillStyle = it.n.id === sel ? PAL.accentInk : PAL.ink;
       c.fillText(name, it.x, box.y + h / 2 + 0.5);
       placed.push(box);
     };
